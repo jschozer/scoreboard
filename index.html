@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scoreboard</title>
+
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#0A211B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Scoreboard">
+<link rel="apple-touch-icon" href="./icon-180.png">
+
+<style>
+:root{
+  --felt:        #102E26;
+  --felt-deep:   #081914;
+  --card:        #164036;
+  --edge:        rgba(244,239,227,.10);
+  --ivory:       #F4EFE3;
+  --muted:       #7EA396;
+  --brass:       #D7A33F;
+
+  --r: 18px;
+  --pad: clamp(16px, 2.2vw, 28px);
+}
+
+*{box-sizing:border-box;margin:0;padding:0;}
+
+html,body{height:100%;}
+
+body{
+  background:
+    radial-gradient(120% 90% at 50% -10%, #1A473B 0%, var(--felt) 45%, var(--felt-deep) 100%);
+  color:var(--ivory);
+  font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing:antialiased;
+  -webkit-tap-highlight-color:transparent;
+  overflow:hidden;
+}
+
+button, input{font-family:inherit; touch-action:manipulation;}
+button{cursor:pointer; border:none; background:none; color:inherit;}
+
+:focus-visible{outline:2px solid var(--brass); outline-offset:3px;}
+
+/* ---------- shared type ---------- */
+
+.eyebrow{
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:.22em;
+  text-transform:uppercase;
+  color:var(--muted);
+}
+
+/* ---------- screens ---------- */
+
+.screen{
+  position:fixed; inset:0;
+  display:flex; flex-direction:column;
+  padding:
+    max(var(--pad), env(safe-area-inset-top))
+    max(var(--pad), env(safe-area-inset-right))
+    max(var(--pad), env(safe-area-inset-bottom))
+    max(var(--pad), env(safe-area-inset-left));
+}
+.screen[hidden]{display:none;}
+
+/* ---------- home ---------- */
+
+#home{overflow-y:auto; align-items:center;}
+
+.home-inner{
+  width:100%; max-width:660px;
+  margin:auto;
+  display:flex; flex-direction:column; gap:30px;
+  padding:24px 0;
+}
+
+.wordmark{display:flex; align-items:baseline; gap:14px;}
+.wordmark h1{
+  font-size:clamp(34px, 5vw, 48px);
+  font-weight:800;
+  letter-spacing:-.03em;
+}
+.wordmark .rule{
+  flex:1; height:2px; background:var(--brass); opacity:.55;
+  transform:translateY(-6px);
+}
+
+.resume{
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+  padding:16px 18px;
+  background:rgba(215,163,63,.10);
+  border:1px solid rgba(215,163,63,.35);
+  border-radius:var(--r);
+}
+.resume p{font-size:15px; color:var(--ivory);}
+.resume span{display:block; color:var(--muted); font-size:13px; margin-top:3px;}
+.resume button{
+  flex:none;
+  background:var(--brass); color:#231703;
+  font-weight:700; font-size:15px;
+  padding:12px 20px; border-radius:11px;
+}
+
+.field{display:flex; flex-direction:column; gap:12px;}
+
+.counts{display:flex; flex-wrap:wrap; gap:9px;}
+.count{
+  min-width:56px; height:56px;
+  border:1px solid var(--edge);
+  border-radius:14px;
+  font-size:19px; font-weight:700;
+  color:var(--muted);
+  transition:background .15s, color .15s, border-color .15s;
+}
+.count[aria-pressed="true"]{
+  background:var(--ivory); border-color:var(--ivory); color:#0E2620;
+}
+
+.names{display:grid; grid-template-columns:repeat(auto-fit, minmax(220px,1fr)); gap:10px;}
+.name-row{display:flex; align-items:center; gap:12px;}
+.name-row .idx{
+  flex:none; width:26px;
+  font-size:12px; font-weight:700; color:var(--brass);
+  font-variant-numeric:tabular-nums;
+}
+.name-row input{
+  flex:1; min-width:0;
+  background:rgba(0,0,0,.22);
+  border:1px solid var(--edge);
+  border-radius:12px;
+  color:var(--ivory);
+  font-size:17px;
+  padding:15px 16px;
+}
+.name-row input::placeholder{color:rgba(126,163,150,.6);}
+.name-row input:focus{border-color:var(--brass); outline:none;}
+
+.start{
+  background:var(--ivory); color:#0E2620;
+  font-size:18px; font-weight:700;
+  padding:20px; border-radius:15px;
+}
+.start:disabled{opacity:.35;}
+
+/* ---------- board ---------- */
+
+.bar{
+  flex:none;
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+  padding-bottom:14px;
+}
+.bar .end{
+  border:1px solid var(--edge);
+  border-radius:11px;
+  padding:11px 18px;
+  font-size:14px; font-weight:600;
+  color:var(--muted);
+  transition:color .15s, border-color .15s, background .15s;
+}
+.bar .end.armed{
+  color:#2A1602; background:var(--brass); border-color:var(--brass);
+}
+
+#grid{
+  flex:1; min-height:0;
+  display:grid; gap:12px;
+}
+
+.player{
+  position:relative;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:6px;
+  min-height:0;
+  padding:14px 10px;
+  background:var(--card);
+  border:1px solid var(--edge);
+  border-radius:var(--r);
+  overflow:hidden;
+}
+.player::before{
+  content:""; position:absolute; top:0; left:0; right:0; height:3px;
+  background:var(--brass);
+  opacity:0; transition:opacity .25s;
+}
+.player.leading::before{opacity:1;}
+
+.player .who{
+  max-width:100%;
+  font-size:clamp(12px, 1.5vw, 15px);
+  font-weight:700; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--muted);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.player.leading .who{color:var(--brass);}
+
+.player .score{
+  font-size:var(--score-size, 92px);
+  line-height:.92;
+  font-weight:800; letter-spacing:-.045em;
+  font-variant-numeric:tabular-nums;
+  transition:transform .13s cubic-bezier(.2,1.6,.5,1);
+}
+.player .score.bump{transform:scale(1.14);}
+
+.controls{display:flex; gap:10px; margin-top:4px;}
+.controls button{
+  width:var(--btn, 72px); height:var(--btn, 72px);
+  border:1px solid var(--edge);
+  border-radius:50%;
+  background:rgba(0,0,0,.20);
+  font-size:calc(var(--btn, 72px) * .42);
+  font-weight:600;
+  line-height:1;
+  display:flex; align-items:center; justify-content:center;
+  transition:background .1s, transform .1s;
+}
+.controls button:active{background:rgba(244,239,227,.16); transform:scale(.93);}
+
+@media (prefers-reduced-motion: reduce){
+  *{transition:none !important;}
+}
+</style>
+</head>
+
+<body>
+
+<!-- ============ HOME ============ -->
+<section class="screen" id="home">
+  <div class="home-inner">
+
+    <div class="wordmark">
+      <h1>Scoreboard</h1>
+      <div class="rule"></div>
+    </div>
+
+    <div class="resume" id="resume" hidden>
+      <p>Game in progress
+        <span id="resumeDetail"></span>
+      </p>
+      <button id="resumeBtn">Resume</button>
+    </div>
+
+    <div class="field">
+      <div class="eyebrow">How many players</div>
+      <div class="counts" id="counts"></div>
+    </div>
+
+    <div class="field">
+      <div class="eyebrow">Who's playing</div>
+      <div class="names" id="names"></div>
+    </div>
+
+    <button class="start" id="startBtn">Start scoring</button>
+  </div>
+</section>
+
+<!-- ============ BOARD ============ -->
+<section class="screen" id="board" hidden>
+  <div class="bar">
+    <div class="eyebrow" id="boardLabel">Scoreboard</div>
+    <button class="end" id="endBtn">End game</button>
+  </div>
+  <div id="grid"></div>
+</section>
+
+<script>
+(function(){
+  "use strict";
+
+  const KEY = "scoreboard.v1";
+  const MIN = 2, MAX = 8;
+
+  let state = { players: [], live: false };
+  let draft = { count: 4, names: [] };
+  let armed = false, armTimer = null;
+
+  const $ = id => document.getElementById(id);
+
+  /* ---------- storage ---------- */
+
+  function save(){
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
+  }
+  function load(){
+    try {
+      const raw = localStorage.getItem(KEY);
+      if(!raw) return;
+      const parsed = JSON.parse(raw);
+      if(parsed && Array.isArray(parsed.players) && parsed.players.length >= MIN){
+        state = { players: parsed.players, live: !!parsed.live };
+      }
+    } catch(e){}
+  }
+
+  /* ---------- home ---------- */
+
+  function buildCounts(){
+    const wrap = $("counts");
+    wrap.innerHTML = "";
+    for(let n = MIN; n <= MAX; n++){
+      const b = document.createElement("button");
+      b.className = "count";
+      b.textContent = n;
+      b.setAttribute("aria-pressed", n === draft.count);
+      b.setAttribute("aria-label", n + " players");
+      b.addEventListener("click", () => { draft.count = n; buildCounts(); buildNames(); });
+      wrap.appendChild(b);
+    }
+  }
+
+  function buildNames(){
+    const wrap = $("names");
+    wrap.innerHTML = "";
+    for(let i = 0; i < draft.count; i++){
+      const row = document.createElement("div");
+      row.className = "name-row";
+
+      const idx = document.createElement("div");
+      idx.className = "idx";
+      idx.textContent = String(i + 1).padStart(2, "0");
+
+      const input = document.createElement("input");
+      input.type = "text";
+      input.value = draft.names[i] || "";
+      input.placeholder = "Player " + (i + 1);
+      input.maxLength = 16;
+      input.autocomplete = "off";
+      input.setAttribute("aria-label", "Name for player " + (i + 1));
+      input.addEventListener("input", () => { draft.names[i] = input.value; });
+      input.addEventListener("keydown", e => {
+        if(e.key === "Enter"){
+          const next = wrap.querySelectorAll("input")[i + 1];
+          next ? next.focus() : input.blur();
+        }
+      });
+
+      row.append(idx, input);
+      wrap.appendChild(row);
+    }
+  }
+
+  function showResume(){
+    const has = state.live && state.players.length >= MIN;
+    $("resume").hidden = !has;
+    if(has){
+      const top = state.players.reduce((a,p) => p.score > a.score ? p : a, state.players[0]);
+      $("resumeDetail").textContent =
+        state.players.length + " players · " + top.name + " leading with " + top.score;
+    }
+  }
+
+  function startGame(){
+    state.players = [];
+    for(let i = 0; i < draft.count; i++){
+      const typed = (draft.names[i] || "").trim();
+      state.players.push({ name: typed || "Player " + (i + 1), score: 0 });
+    }
+    state.live = true;
+    save();
+    openBoard();
+  }
+
+  /* ---------- board ---------- */
+
+  function sizeBoard(){
+    const n = state.players.length;
+    const grid = $("grid");
+    const cols = n <= 2 ? 2 : n <= 4 ? 2 : n <= 6 ? 3 : 4;
+    const rows = Math.ceil(n / cols);
+
+    grid.style.gridTemplateColumns = "repeat(" + cols + ", 1fr)";
+    grid.style.gridTemplateRows = "repeat(" + rows + ", 1fr)";
+
+    // Scale the numerals and buttons to whatever room each cell actually has.
+    const cellH = grid.clientHeight / rows;
+    const cellW = grid.clientWidth / cols;
+    const score = Math.max(40, Math.min(cellH * 0.42, cellW * 0.46, 168));
+    const btn   = Math.max(52, Math.min(cellH * 0.24, cellW * 0.28, 84));
+
+    grid.style.setProperty("--score-size", score + "px");
+    grid.style.setProperty("--btn", btn + "px");
+  }
+
+  function renderBoard(){
+    const grid = $("grid");
+    grid.innerHTML = "";
+
+    state.players.forEach((p, i) => {
+      const card = document.createElement("div");
+      card.className = "player";
+
+      const who = document.createElement("div");
+      who.className = "who";
+      who.textContent = p.name;
+
+      const score = document.createElement("div");
+      score.className = "score";
+      score.textContent = p.score;
+
+      const controls = document.createElement("div");
+      controls.className = "controls";
+
+      const minus = document.createElement("button");
+      minus.textContent = "\u2212";
+      minus.setAttribute("aria-label", "Subtract a point from " + p.name);
+      minus.addEventListener("click", () => adjust(i, -1, score));
+
+      const plus = document.createElement("button");
+      plus.textContent = "+";
+      plus.setAttribute("aria-label", "Add a point to " + p.name);
+      plus.addEventListener("click", () => adjust(i, 1, score));
+
+      controls.append(minus, plus);
+      card.append(who, score, controls);
+      grid.appendChild(card);
+    });
+
+    $("boardLabel").textContent = state.players.length + " players";
+    sizeBoard();
+    markLeaders();
+  }
+
+  function adjust(i, delta, scoreEl){
+    state.players[i].score += delta;
+    scoreEl.textContent = state.players[i].score;
+    scoreEl.classList.add("bump");
+    setTimeout(() => scoreEl.classList.remove("bump"), 130);
+    markLeaders();
+    save();
+  }
+
+  function markLeaders(){
+    const scores = state.players.map(p => p.score);
+    const top = Math.max.apply(null, scores);
+    const allTied = scores.every(s => s === top);
+    document.querySelectorAll(".player").forEach((el, i) => {
+      el.classList.toggle("leading", !allTied && scores[i] === top);
+    });
+  }
+
+  function endGame(){
+    state = { players: [], live: false };
+    save();
+    disarm();
+    openHome();
+  }
+
+  function disarm(){
+    armed = false;
+    clearTimeout(armTimer);
+    $("endBtn").classList.remove("armed");
+    $("endBtn").textContent = "End game";
+  }
+
+  /* ---------- navigation ---------- */
+
+  function openBoard(){
+    $("home").hidden = true;
+    $("board").hidden = false;
+    renderBoard();
+  }
+
+  function openHome(){
+    $("board").hidden = true;
+    $("home").hidden = false;
+    draft.count = Math.min(Math.max(draft.count, MIN), MAX);
+    buildCounts();
+    buildNames();
+    showResume();
+  }
+
+  /* ---------- wiring ---------- */
+
+  $("startBtn").addEventListener("click", startGame);
+  $("resumeBtn").addEventListener("click", openBoard);
+
+  $("endBtn").addEventListener("click", () => {
+    if(armed){ endGame(); return; }
+    armed = true;
+    $("endBtn").classList.add("armed");
+    $("endBtn").textContent = "Tap again to end";
+    armTimer = setTimeout(disarm, 3000);
+  });
+
+  window.addEventListener("resize", () => { if(!$("board").hidden) sizeBoard(); });
+  window.addEventListener("orientationchange", () => setTimeout(sizeBoard, 250));
+
+  load();
+  if(state.live && state.players.length >= MIN){
+    draft.count = state.players.length;
+    draft.names = state.players.map(p => p.name);
+    openBoard();
+  } else {
+    openHome();
+  }
+
+  if("serviceWorker" in navigator){
+    window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js"));
+  }
+})();
+</script>
+</body>
+</html>

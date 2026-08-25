@@ -32,7 +32,13 @@ If you ever want to force every cached file to be discarded, change `CACHE` in `
 
 ## Notes
 
-- Scores are stored on the iPad in `localStorage`, under the key `scoreboard.v1`.
-  Nothing leaves the device and nothing is in the repo.
-- Deleting the Home Screen icon deletes the saved game with it.
+- Two separate stores in `localStorage`, both on the iPad only:
+  - `scoreboard.v1` — the game in progress. Wiped every time a game ends.
+  - `scoreboard.history.v1` — the permanent record: roster, game types, and every
+    finished game. Never touched by ending a game.
+- The leaderboard is *computed* from stored results, not stored itself. That means
+  new stats can be added later without having lost anything.
+- Records → **Export a copy** writes a `.json` file you can save to iCloud Drive.
+  Do this occasionally: nothing here is backed up automatically.
+- Deleting the Home Screen icon deletes both stores with it.
 - Works offline once it has loaded successfully at least once.

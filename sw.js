@@ -1,5 +1,5 @@
 // Bump this string whenever you want to be certain old files are cleared.
-const CACHE = "scoreboard-v1";
+const CACHE = "scoreboard-v2";
 
 const ASSETS = [
   "./",
